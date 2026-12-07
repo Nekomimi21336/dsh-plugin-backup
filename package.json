@@ -1,0 +1,56 @@
+{
+  "name": "dsh-advanced-module-backup",
+  "version": "0.1.0",
+  "description": "Back up every DSH setting and local plugin into one file, and restore it on another machine.",
+  "type": "module",
+  "main": "lib/index.js",
+  "bin": {
+    "dsh-plugin-backup": "install/install.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "deepseek",
+    "harness",
+    "dsh",
+    "dsh-plugin",
+    "backup",
+    "restore",
+    "settings"
+  ],
+  "engines": {
+    "dsh": ">=0.2.0 <0.3.0"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client",
+    "bin",
+    "install",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/core.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots"
+      ],
+      "platform": "web"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nekomimi21336/dsh-plugin-backup.git"
+  }
+}

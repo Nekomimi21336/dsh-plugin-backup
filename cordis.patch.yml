@@ -1,0 +1,4 @@
+# dsh bundle patch: mounts the plugin (host route in lib/index.js, UI in client/client.js).
+- insert:
+    - id: backup
+      name: 'dsh-advanced-module-backup'
