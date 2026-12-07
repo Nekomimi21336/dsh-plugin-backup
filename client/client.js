@@ -22,7 +22,7 @@ const T = {
     install: "復元後に pnpm install を実行する（数分かかります）", go: "この内容で復元する", cancel: "やめる", running: "復元中…（pnpm install が走ると数分かかります）",
     ok: "復元しました。DSH を再起動すると反映されます。", written: "書き込み", backups: "退避 (.bak-日時)", ls: "この画面の設定も読み込む", failed: "失敗しました", where: "復元先",
     changedList: "上書きされるファイル（元のファイルは .bak-日時 として残ります）", install_ng: "pnpm install に失敗した場所があります",
-    cli: "別端末では、作ったファイルを置いて node ファイル名 restore を実行するだけでも復元できます。",
+    prof: "プロファイルの復元先", pNone: "復元しない", pNew: "新規に作る（同名）", cli: "別端末では、作ったファイルを置いて node ファイル名 restore を実行するだけでも復元できます。",
   },
   en: {
     title: "Backup & restore", note: "Bundles settings, plugin sources and plugin data into one file. Credentials (.credentials.yaml) are never included.",
@@ -32,7 +32,7 @@ const T = {
     install: "Run pnpm install afterwards (takes minutes)", go: "Restore this", cancel: "Cancel", running: "Restoring… (pnpm install can take minutes)",
     ok: "Restored. Restart DSH to apply.", written: "written", backups: "kept as .bak-time", ls: "Also load this UI's settings", failed: "Failed", where: "Target",
     changedList: "Files that will be overwritten (the old copy stays as .bak-time)", install_ng: "pnpm install failed in some places",
-    cli: "On another machine you can also place the file and run: node <file> restore",
+    prof: "Restore each profile into", pNone: "Do not restore", pNew: "Create new (same name)", cli: "On another machine you can also place the file and run: node <file> restore",
   },
 };
 const lang = () => ((document.documentElement.lang || navigator.language || "ja").toLowerCase().startsWith("ja") ? "ja" : "en");
@@ -85,11 +85,15 @@ function Panel() {
       setImp({ state: "plan", text, p, name: f.name });
     } catch (err) { setImp({ state: "error", msg: String(err.message || err) }); }
   }
+  async function replan(map) {
+    const { text } = imp;
+    try { const p = await call({ action: "plan", text, profileMap: map }); setImp({ ...imp, p }); } catch (err) { setImp({ state: "error", msg: String(err.message || err) }); }
+  }
   async function doRestore() {
     const { text, p } = imp;
     setImp({ state: "busy", msg: t.running });
     try {
-      const r = await call({ action: "restore", text, install });
+      const r = await call({ action: "restore", text, install, profileMap: p.profileMap });
       let ls = 0;
       if (withLs) for (const [k, v] of Object.entries(p.localStorage || {})) if (LS_RE.test(k)) { try { window.localStorage.setItem(k, v); ls++; } catch (e) { /* blocked */ } }
       setImp({ state: "done", r, ls });
@@ -120,6 +124,13 @@ function Panel() {
       h("div", { style: { fontSize: 12 } }, t.plug + ": " + (p.plugins.join(", ") || "-")),
       h("div", { style: { margin: "6px 0" } }, t.newc + " " + tot.new + " / " + t.chg + " " + tot.changed + " / " + t.sam + " " + tot.same + " / " + t.skp + " " + tot.skip),
       p.changed.length ? h("details", { style: { fontSize: 12, margin: "4px 0" } }, h("summary", null, t.changedList + " (" + p.changed.length + ")"), p.changed.map((c) => h("div", { key: c, style: { fontFamily: "ui-monospace,Consolas,monospace" } }, c))) : null,
+      (p.profiles || []).length ? h("div", { style: { margin: "6px 0", fontSize: 12 } }, h("div", { style: { opacity: 0.7 } }, t.prof),
+        p.profiles.map((n) => h("div", { key: n, style: { display: "flex", gap: 8, alignItems: "center", margin: "3px 0" } },
+          h("span", { style: { minWidth: 90, fontFamily: "ui-monospace,Consolas,monospace" } }, n + " →"),
+          h("select", { value: p.profileMap[n] || "", style: { font: "inherit", padding: "3px 6px" }, onChange: (e) => replan({ ...p.profileMap, [n]: e.target.value || null }) },
+            h("option", { value: "" }, t.pNone),
+            p.localProfiles.map((l) => h("option", { key: l, value: l }, l)),
+            p.localProfiles.includes(n) ? null : h("option", { value: n }, t.pNew + ": " + n))))) : null,
       row(t.install, install, setInstall),
       Object.keys(p.localStorage || {}).length ? row(t.ls + " (" + Object.keys(p.localStorage).length + ")", withLs, setWithLs) : null,
       warnList(p.warnings),

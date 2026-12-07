@@ -21,7 +21,7 @@ function fixture() {
     name: 'p', dependencies: { 'plug-a': 'link:' + f(root) + '/plug-a', '@x/base': 'link:' + f(root) + '/dsh-base/packages/x', local: 'link:C:/elsewhere/z', dshmarket: '^1.0.0' },
     dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'plug-a'] } },
   }))
-  w(path.join(home, 'profiles', 'web', 'cordis.patch.yml'), '- id: m\n  config:\n    apiKey: sk-EXAMPLEEXAMPLEEXAMPLE0000\n    maxTokens: 4096\n    model: flash\n')
+  w(path.join(home, 'profiles', 'web', 'cordis.patch.yml'), '- id: m\n  config:\n    apiKey: sk-abcdefghijklmnop1234\n    maxTokens: 4096\n    model: flash\n')
   w(path.join(home, 'settings.yaml.imported'), 'locale:\n  preference: en\n')
   w(path.join(home, '.credentials.yaml'), 'secret: nope-nope-nope')
   w(path.join(home, 'storages', 'dsh-advanced-module-cost', 'ledger.json'), '{"a":1}')
@@ -79,4 +79,21 @@ test('hostile paths are refused', () => {
 
 test('redaction keeps ordinary settings', () => {
   assert.equal(redactText('maxTokens: 10\ntoken: abcdef123456\nname: "x"\n').text, 'maxTokens: 10\ntoken: __REDACTED__\nname: "x"\n')
+})
+
+test('profiles map onto the local one; no dsh-base means zod from npm', async () => {
+  const a = fixture()
+  const bundle = parseBackup(render(collect({ home: a.home })))
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dshbk2-'))
+  const home = path.join(tmp, 'dsh'), root = path.join(tmp, 'plugins')
+  w(path.join(home, 'profiles', 'desktop', 'package.json'), JSON.stringify({ name: 'd', dependencies: {}, dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } } }))
+  const pl = plan(bundle, { home, root })
+  assert.equal(pl.profileMap.web, 'desktop')
+  assert.ok(!fs.existsSync(path.join(home, 'profiles', 'web')))
+  assert.ok(pl.actions.every((x) => !x.target.includes(path.join('profiles', 'web'))))
+  const pj = JSON.parse(pl.actions.find((x) => x.area === 'plugin:plug-a' && x.path === 'package.json').buf.toString('utf8'))
+  assert.equal(pj.devDependencies.zod, '^4.0.0')
+  await restore(bundle, { home, root, install: false })
+  assert.ok(JSON.parse(fs.readFileSync(path.join(home, 'profiles', 'desktop', 'package.json'), 'utf8')).dependencies['plug-a'].endsWith('/plugins/plug-a'))
+  assert.ok(!fs.existsSync(path.join(home, 'profiles', 'web')) && !fs.existsSync(path.join(home, 'profiles', 'headless')))
 })
